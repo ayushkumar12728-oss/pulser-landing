@@ -2,8 +2,8 @@
 // or bento/accordion state machines (kept fully isolated per the brief).
 
 function initMobileNav() {
-  const toggle = document.querySelector(".nav-toggle");
-  const nav = document.getElementById("mobile-nav");
+  const toggle   = document.querySelector(".nav-toggle");
+  const nav      = document.getElementById("mobile-nav");
   const closeBtn = document.querySelector(".mobile-nav-close");
   if (!toggle || !nav) return;
 
@@ -37,10 +37,22 @@ function initScrollReveal() {
         }
       });
     },
-    { threshold: 0.15 }
+    // FIX: added rootMargin so elements that are already partially in the
+    // viewport on page load (e.g. on direct #anchor navigation) still get
+    // revealed immediately instead of staying invisible.
+    { threshold: 0.05, rootMargin: "0px 0px -40px 0px" }
   );
 
-  targets.forEach((el) => observer.observe(el));
+  targets.forEach((el) => {
+    // FIX: immediately reveal elements already fully above the fold
+    // (e.g. the page scrolled past them before JS ran).
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom < 0) {
+      el.classList.add("is-visible");
+    } else {
+      observer.observe(el);
+    }
+  });
 }
 
 /**
@@ -50,11 +62,11 @@ function initScrollReveal() {
  */
 function initTraceDot() {
   const path = document.getElementById("trace-path");
-  const dot = document.getElementById("trace-dot");
+  const dot  = document.getElementById("trace-dot");
   if (!path || !dot || !("animate" in dot)) return;
 
-  const len = path.getTotalLength();
-  const steps = 60;
+  const len    = path.getTotalLength();
+  const steps  = 60;
   const points = Array.from({ length: steps + 1 }, (_, i) => {
     const pt = path.getPointAtLength((len / steps) * i);
     return { transform: `translate(${pt.x}px, ${pt.y}px)` };
@@ -69,12 +81,12 @@ function initTraceDot() {
 
 function initTestimonialCarousel() {
   const track = document.getElementById("testimonial-track");
-  const prev = document.getElementById("proof-prev");
-  const next = document.getElementById("proof-next");
+  const prev  = document.getElementById("proof-prev");
+  const next  = document.getElementById("proof-next");
   if (!track || !prev || !next) return;
 
   function scrollByCard(direction) {
-    const card = track.querySelector(".testimonial");
+    const card   = track.querySelector(".testimonial");
     const amount = card ? card.getBoundingClientRect().width + 24 : 300;
     track.scrollBy({ left: amount * direction, behavior: "smooth" });
   }
@@ -98,7 +110,7 @@ function initFaqChevrons() {
     details.addEventListener("toggle", () => {
       const name = details.open ? "chevron-up" : "chevron-down";
       icon.dataset.icon = name;
-      icon.style.maskImage = `url("./assets/svgs/${name}.svg")`;
+      icon.style.maskImage       = `url("./assets/svgs/${name}.svg")`;
       icon.style.webkitMaskImage = `url("./assets/svgs/${name}.svg")`;
     });
   });

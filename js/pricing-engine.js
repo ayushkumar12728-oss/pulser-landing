@@ -35,34 +35,35 @@ const BASE_RATES_USD_MONTHLY = {
 // fxRate: units of local currency per 1 USD (illustrative, swap for live rates in prod)
 // tariff: regional tariff variable layered on top of the converted price
 const CURRENCY_MATRIX = {
-  USD: { symbol: "$", fxRate: 1, tariff: 0, code: "USD" },
+  USD: { symbol: "$", fxRate: 1,    tariff: 0,    code: "USD" },
   EUR: { symbol: "€", fxRate: 0.92, tariff: 0.03, code: "EUR" },
   INR: { symbol: "₹", fxRate: 83.1, tariff: 0.08, code: "INR" },
 };
 
 const CYCLES = {
-  monthly: { label: "/mo", multiplier: 1 },
-  annual: { label: "/mo, billed yearly", multiplier: 1 - ANNUAL_DISCOUNT },
+  monthly: { label: "/mo",               multiplier: 1 },
+  annual:  { label: "/mo, billed yearly", multiplier: 1 - ANNUAL_DISCOUNT },
 };
 
 /**
  * Pure function: derive the final displayed amount for one tier.
  * tier × cycle × currency -> number. No caching of "final" values —
  * always recomputed from the matrix so nothing is hardcoded per view.
+ * FIX: early-return for free tier moved BEFORE expensive math.
  */
 function computePrice(tier, cycleKey, currencyKey) {
   const base = BASE_RATES_USD_MONTHLY[tier];
-  const cycle = CYCLES[cycleKey];
+
+  // Free tier always renders as 0 — skip currency/cycle math entirely.
+  if (base === 0) return 0;
+
+  const cycle    = CYCLES[cycleKey];
   const currency = CURRENCY_MATRIX[currencyKey];
 
   const discounted = base * cycle.multiplier;
-  const converted = discounted * currency.fxRate;
+  const converted  = discounted * currency.fxRate;
   const withTariff = converted * (1 + currency.tariff);
 
-  // Free tier always renders as 0 regardless of currency/cycle math noise
-  if (base === 0) return 0;
-
-  // INR/whole-currency display convention: no decimals for INR, 0 for USD/EUR on round numbers
   return Math.round(withTariff);
 }
 
@@ -94,12 +95,11 @@ const pricingStore = createStore({ cycle: "monthly", currency: "USD" });
 /* ----------------------------------------------------------
    3. DOM WIRING — isolated text-node updates only.
    Each card caches refs to its OWN three spans once. Updates never
-   touch .price-card, .pricing-grid, or any ancestor — verified in
-   Chrome DevTools: only the targeted <span> text nodes flash on update.
+   touch .price-card, .pricing-grid, or any ancestor.
 ---------------------------------------------------------- */
 
 function initPriceCard(cardEl) {
-  const tier = cardEl.dataset.tier;
+  const tier     = cardEl.dataset.tier;
   const symbolEl = cardEl.querySelector("[data-price-symbol]");
   const amountEl = cardEl.querySelector("[data-price-amount]");
   const periodEl = cardEl.querySelector("[data-price-period]");
@@ -107,12 +107,14 @@ function initPriceCard(cardEl) {
   function render(state) {
     const { cycle, currency } = state;
     const price = computePrice(tier, cycle, currency);
-    const meta = CURRENCY_MATRIX[currency];
+    const meta  = CURRENCY_MATRIX[currency];
+    const isFree = BASE_RATES_USD_MONTHLY[tier] === 0;
 
-    // Direct textContent mutation — isolated DOM write, no parent touched.
-    symbolEl.textContent = price === 0 ? meta.symbol : meta.symbol;
+    // FIX: removed redundant ternary — symbol is always meta.symbol.
+    symbolEl.textContent = meta.symbol;
     amountEl.textContent = price.toLocaleString("en-US");
-    periodEl.textContent = price === 0 ? "/forever" : CYCLES[cycle].label;
+    // FIX: free tier label is based on the tier being free, not computed price.
+    periodEl.textContent = isFree ? "/forever" : CYCLES[cycle].label;
   }
 
   pricingStore.subscribe(render);
@@ -135,10 +137,10 @@ function initBillingToggle() {
 }
 
 function initCurrencySwitcher() {
-  const trigger = document.getElementById("currency-picker");
-  const list = document.querySelector(".currency-list");
+  const trigger     = document.getElementById("currency-picker");
+  const list        = document.querySelector(".currency-list");
   const symbolLabel = trigger.querySelector("[data-currency-symbol]");
-  const codeLabel = trigger.querySelector("[data-currency-code]");
+  const codeLabel   = trigger.querySelector("[data-currency-code]");
   const footnoteCode = document.querySelector("[data-currency-code-inline]");
 
   function closeList() {
@@ -169,7 +171,7 @@ function initCurrencySwitcher() {
 
       // Isolated text-node updates on the trigger label + footnote only.
       symbolLabel.textContent = meta.symbol;
-      codeLabel.textContent = meta.code;
+      codeLabel.textContent   = meta.code;
       if (footnoteCode) footnoteCode.textContent = meta.code;
 
       pricingStore.setState({ currency });

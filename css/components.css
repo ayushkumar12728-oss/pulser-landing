@@ -65,7 +65,7 @@
   transition: max-height var(--t-structural) var(--ease-in-out);
   border-top: 1px solid var(--border-soft);
 }
-.mobile-nav.is-open { max-height: 320px; }
+.mobile-nav.is-open { max-height: 480px; }
 .mobile-nav a {
   padding: 0.9rem clamp(1.25rem, 4vw, 2.5rem);
   color: var(--text-muted);
@@ -281,7 +281,8 @@
 }
 
 .bento-node.is-active .node-chevron { transform: rotate(180deg); }
-.bento-node.is-active .node-icon,
+/* FIX: only the trigger background changes on active — the icon keeps
+   its accent colour so it remains visible against the elevated card. */
 .bento-node.is-active .bento-trigger { background: var(--bg-elevated-2); }
 
 .bento-panel {
@@ -504,6 +505,10 @@
   align-items: center;
   gap: 1rem;
 }
+/* FIX: hide the browser's native disclosure triangle so only the
+   custom chevron icon appears — without this, both show together. */
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::marker { display: none; }
 .faq-chevron { flex: none; display: inline-flex; }
 .faq-chevron .node-icon { width: 16px; height: 16px; background: var(--accent); }
 .faq-item p { padding: 0 1.5rem 1.25rem; color: var(--text-muted); margin: 0; }

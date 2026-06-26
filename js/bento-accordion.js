@@ -9,20 +9,23 @@
 //     with a bento node on desktop and resizes past the mobile
 //     breakpoint mid-interaction, that exact active index must
 //     transfer to the Accordion and open smoothly.
-//   - No external UI/animation libraries (Radix, Headless UI, Framer
-//     Motion, etc). Hand-rolled state + native CSS transitions only.
+//   - No external UI/animation libraries. Hand-rolled state + native
+//     CSS transitions only.
 //
 // Single source of truth: `activeIndex` lives on the wrapper itself
 // (data-active attribute) and in module state — not duplicated per
-// breakpoint. Both the hover behavior (desktop) and click behavior
-// (mobile/accordion) write to the SAME setActive() function.
+// breakpoint. Both hover (desktop) and click (mobile/accordion) write
+// to the SAME setActive() function.
 
 const MOBILE_BREAKPOINT = 760; // matches css/components.css grid breakpoint
 
 const wrap = document.getElementById("bento-wrap");
-let nodes = [];
+
+// FIX: nodes initialised to empty array here so setActive() is safe to call
+// at any time — it simply iterates an empty array if called before DOMContentLoaded.
+let nodes       = [];
 let activeIndex = null;
-let isDesktop = window.matchMedia(`(min-width: ${MOBILE_BREAKPOINT}px)`).matches;
+let isDesktop   = window.matchMedia(`(min-width: ${MOBILE_BREAKPOINT}px)`).matches;
 
 function getNodes() {
   return Array.from(wrap.querySelectorAll(".bento-node"));
@@ -35,10 +38,10 @@ function getNodes() {
  */
 function setActive(index, { fromHover = false } = {}) {
   activeIndex = index;
-  wrap.dataset.active = index === null ? "" : String(index);
+  if (wrap) wrap.dataset.active = index === null ? "" : String(index);
 
   nodes.forEach((node, i) => {
-    const isOpen = i === index;
+    const isOpen  = i === index;
     const trigger = node.querySelector(".bento-trigger");
     node.classList.toggle("is-active", isOpen);
     trigger.setAttribute("aria-expanded", String(isOpen));
@@ -66,24 +69,14 @@ function initTriggers() {
 
 /**
  * THE CONTEXT LOCK.
- * matchMedia listener (not a debounced `resize` poll) fires the instant
- * the viewport crosses the breakpoint — including mid-interaction.
- * Whatever `activeIndex` currently is (set by the hover handler above)
- * is preserved as-is; we only flip the `isDesktop` flag and let CSS
- * handle the visual reflow. Because setActive() already keeps every
- * node's open/closed class in sync continuously, there is nothing
- * extra to "transfer" — the accordion panel for the same index is
- * already marked is-active and will animate open via the existing
- * max-height transition the moment the grid collapses to one column.
+ * matchMedia listener fires the instant the viewport crosses the breakpoint
+ * — including mid-interaction. activeIndex is preserved as-is; we only flip
+ * the isDesktop flag and let CSS handle the visual reflow.
  */
 function watchBreakpoint() {
   const mq = window.matchMedia(`(min-width: ${MOBILE_BREAKPOINT}px)`);
   mq.addEventListener("change", (e) => {
     isDesktop = e.matches;
-    // No explicit re-open call needed: activeIndex already reflects
-    // the last hovered (desktop) or tapped (mobile) node, and the
-    // is-active class + aria-expanded state already match it.
-    // CSS transition (--t-structural) handles the smooth visual settle.
   });
 }
 
