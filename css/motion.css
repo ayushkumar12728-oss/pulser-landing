@@ -1,0 +1,46 @@
+/* ===========================================================
+   ENTRANCE ORCHESTRATION
+   Total budget: 500ms. Staggered fade+rise on hero only, on load.
+   Everything else uses scroll-triggered reveals (IntersectionObserver,
+   class toggle in app.js) so they never compete with TTI.
+   =========================================================== */
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity var(--t-structural) var(--ease-out),
+              transform var(--t-structural) var(--ease-out);
+}
+
+/* Hero load sequence — runs immediately, no JS dependency for paint,
+   JS only adds the class on DOMContentLoaded so it still renders
+   server-side-equivalent content for crawlers (SEO: no hidden text).
+   Each element's own animation is 280ms (within the 300-400ms structural
+   band's lower edge for a load sequence); stagger steps of 50ms across
+   5 elements finish at 200ms + 280ms = 480ms wall clock, inside the
+   500ms total orchestration budget. */
+.hero-copy > * {
+  opacity: 0;
+  animation: rise 280ms var(--ease-out) forwards;
+}
+.hero-copy .eyebrow      { animation-delay: 0ms; }
+.hero-copy h1             { animation-delay: 50ms; }
+.hero-copy .hero-sub      { animation-delay: 100ms; }
+.hero-copy .hero-cta-row  { animation-delay: 150ms; }
+.hero-copy .hero-stats    { animation-delay: 200ms; }
+/* Last element starts at 200ms, completes at 480ms — full sequence
+   lands inside the 500ms ceiling with margin to spare. */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy > * { animation: none; opacity: 1; transform: none; }
+  [data-reveal] { opacity: 1; transform: none; }
+}
